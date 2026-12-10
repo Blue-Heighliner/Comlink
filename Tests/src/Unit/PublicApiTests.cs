@@ -14,7 +14,7 @@ public sealed class PublicApiTests
 
         Assert.Equal(
             [
-                "ActivityLogEventEntry", "ActivityLogExportData", "AddressRequest", "AddressType", "BiDictionary`2", "BiDictionaryExtensions", "Bit",
+                "ActivityLogEventEntry", "ActivityLogExportData", "AddressRequest", "AddressType", "BiDictionary`2", "BiDictionaryExtensions", "BinaryChecksum`1", "BinaryCodec", "BinaryFormat", "BinarySize", "Bit",
                 "BitEndianness", "BufferWriterExtensions", "ByteEndianness", "ConnectionMode", "ConnectionPoint", "DeliveryStatusChangedEvent",
                 "DestinationStatus", "DraftExportData", "Engine", "EngineConfigurationTesting", "ExternalSystemBase`1", "FakeDataPool",
                 "FakeDataStore", "FakeDebugMode", "FakeDeleteContext", "FakeDraftBlockContext`3", "FakeDraftContext`3",
@@ -22,7 +22,8 @@ public sealed class PublicApiTests
                 "FakeLogger", "FakeNetwork`4", "FakeNetworkConnectedContext", "FakeNetworkDisconnectedContext", "FakeNetworkReadContext`3",
                 "FakeNetworkReceivedContext`1", "FakeNetworkRetrievalContext", "FakeNetworkSentContext`3", "FakePacketHandshakeContext`1",
                 "FakeSerialConnectionInfo", "FakeServiceConnection`4", "FakeUserCatalog`2", "FolderType", "FrameOrigin", "FrameSerializer`2",
-                "GroupInfo", "HdlcRemote", "IAddressTypeBuilder`6", "IAlarmHandler", "IAspectBuilder`6", "IConfigurationHandler", "IConnectionInfo",
+                "GroupInfo", "HdlcRemote", "IAddressTypeBuilder`6", "IAlarmHandler", "IAspectBuilder`6", "IBinaryBitsBuilder`1", "IBinaryCodec`1", "IBinaryField`1", "IBinaryFormat`1", "IBinaryFormatBuilder`1", "IBinaryOneOfBuilder`2",
+                "IBinarySwitchBuilder`2", "IConfigurationHandler", "IConnectionInfo",
                 "IDataPool", "IDataStore", "IDebugMode", "IDeleteContext", "IDeleteHandler", "IDisplayHandler", "IDraftBlockContext`3",
                 "IDraftContext`3", "IDraftHandler`3", "IEngineBuilder", "IEngineBuilder`6", "IEngineConfiguration", "IExportFormat",
                 "IExternalSystem", "IFrameBuilder`6", "IFrameHandler`4", "IFrameHandshakeContext`1", "IFrameHandshakeHandler`1",

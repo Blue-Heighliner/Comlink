@@ -249,7 +249,17 @@ public static class BufferWriterExtensions
         }
 
         Span<byte> buffer = stackalloc byte[16];
-        int size = endianness is ByteEndianness.Big ? value.WriteBigEndian(buffer) : value.WriteLittleEndian(buffer);
+        // The Try forms are the type's own; the others are default interface methods, which box the number.
+        int size;
+        if (endianness is ByteEndianness.Big)
+        {
+            value.TryWriteBigEndian(buffer, out size);
+        }
+        else
+        {
+            value.TryWriteLittleEndian(buffer, out size);
+        }
+
         WriteRepeated(writer, buffer[..size], repeat);
     }
 }

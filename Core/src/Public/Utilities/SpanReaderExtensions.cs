@@ -363,7 +363,12 @@ public static class SpanReaderExtensions
             : ReadField(ref span, DateLength(format, includeTimezone, encoding ?? Encoding.UTF8), null, empty, encoding);
     }
 
-    private static int DateLength(string format, bool includeTimezone, Encoding encoding)
+    /// <summary>How many bytes every date takes in a format whose text is always the same length.</summary>
+    /// <param name="format">The date format.</param>
+    /// <param name="includeTimezone">Whether a <c>Z</c> follows the date.</param>
+    /// <param name="encoding">The encoding.</param>
+    /// <exception cref="ArgumentException">The format's text varies in length.</exception>
+    internal static int DateLength(string format, bool includeTimezone, Encoding encoding)
     {
         // The first date has the shortest form of every variable-width specifier and the second the longest, so equal lengths mean every date has that length.
         string suffix = includeTimezone ? "Z" : string.Empty;
