@@ -71,7 +71,69 @@ public sealed class SpanReaderExtensionsTests
         Assert.Equal("Aé", Reading([0x41, 0xC3, 0xA9], (ref ReadOnlySpan<byte> s) => s.ReadText(3, encoding: Encoding.UTF8)));
         Assert.Null(Reading([0xE9, 0xE9], (ref ReadOnlySpan<byte> s) => s.ReadText(2, ' ', 'é', Encoding.Latin1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Reading([1, 2], (ref ReadOnlySpan<byte> s) => s.ReadText(2, ' ', 'é', Encoding.UTF8)));
+        Assert.Equal("Aé", Reading([0x41, 0xC3, 0xA9], (ref ReadOnlySpan<byte> s) => s.ReadText(3)));
     }
+
+    /// <summary>A boolean is 1 or 0 and nothing else.</summary>
+    [Fact]
+    public void ReadBool_ReadsOneByte()
+    {
+        Assert.True(Reading([1], (ref ReadOnlySpan<byte> s) => s.ReadBool()));
+        Assert.False(Reading([0], (ref ReadOnlySpan<byte> s) => s.ReadBool()));
+        Assert.Throws<InvalidDataException>(() => Reading([2], (ref ReadOnlySpan<byte> s) => s.ReadBool()));
+        Assert.Throws<InvalidDataException>(() => Reading([], (ref ReadOnlySpan<byte> s) => s.ReadBool()));
+    }
+
+    /// <summary>Without a length the format says how many bytes the date takes, as it was written without one, and what follows is left.</summary>
+    [Theory]
+    [InlineData("MMddHHmm", false)]
+    [InlineData("MMddHHmm", true)]
+    [InlineData("yyyy-MM-dd'T'HH:mm:ss.fff", true)]
+    [InlineData("MMM dd ", false)]
+    public void ReadDateText_WithoutALength_TakesWhatTheFormatGives(string format, bool includeTimezone)
+    {
+        DateTime date = new(DateTime.UtcNow.Year, 11, 19, 12, 57, 0, DateTimeKind.Utc);
+        ArrayBufferWriter<byte> writer = new();
+        writer.WriteDateText(date, format, includeTimezone: includeTimezone);
+        writer.WriteByte(7);
+        ReadOnlySpan<byte> span = writer.WrittenSpan;
+
+        DateTime read = span.ReadDateText(format, includeTimezone: includeTimezone);
+
+        Assert.Equal(date.ToString(format, CultureInfo.InvariantCulture), read.ToString(format, CultureInfo.InvariantCulture));
+        Assert.Equal(7, span.ReadByte());
+    }
+
+    /// <summary>Without a length an empty field is as long as the format's text.</summary>
+    [Fact]
+    public void ReadDateText_WithoutALength_ReadsAnEmptyField()
+    {
+        Assert.Null(Reading(Ascii("--------"), (ref ReadOnlySpan<byte> s) => s.ReadDateText("MMddHHmm", '-')));
+        Assert.Equal(11, Reading(Ascii("11191257"), (ref ReadOnlySpan<byte> s) => s.ReadDateText("MMddHHmm", '-'))!.Value.Month);
+    }
+
+    /// <summary>A format whose text varies in length needs the length stated, and nothing is read without it.</summary>
+    [Theory]
+    [InlineData("M/d/yyyy")]
+    [InlineData("MMMM dd")]
+    [InlineData("dddd")]
+    [InlineData("h:mm")]
+    [InlineData("HH:mm:ss.FFF")]
+    [InlineData("y-MM")]
+    public void ReadDateText_WithoutALength_RefusesAVariableFormat(string format)
+        => Assert.Equal(20, Reading(new byte[20], (ref ReadOnlySpan<byte> s) =>
+        {
+            try
+            {
+                s.ReadDateText(format);
+            }
+            catch (ArgumentException)
+            {
+                return s.Length;
+            }
+
+            return -1;
+        }));
 
     /// <summary>A number reads back from its zero-padded field, an empty field is none, and a field that is not a number is refused.</summary>
     [Fact]
@@ -101,8 +163,8 @@ public sealed class SpanReaderExtensionsTests
         Assert.Equal((expected, DateTimeKind.Utc), (a, a.Kind));
         Assert.Equal((expected, DateTimeKind.Utc), (b, b.Kind));
         Assert.Equal(expected, c);
-        Assert.Null(Reading(new byte[9], (ref ReadOnlySpan<byte> s) => s.ReadDateText("MMddHHmm", 9, ' ', '\0', includeTimezone: true)));
-        Assert.Null(Reading([5, 5, 5], (ref ReadOnlySpan<byte> s) => s.ReadDateText("ddHH", 3, ' ', '\u0005')));
+        Assert.Null(Reading(new byte[9], (ref ReadOnlySpan<byte> s) => s.ReadDateText("MMddHHmm", '\0', 9, includeTimezone: true)));
+        Assert.Null(Reading([5, 5, 5], (ref ReadOnlySpan<byte> s) => s.ReadDateText("ddHH", '\u0005', 3)));
     }
 
     /// <summary>A format that includes the year reads back the whole date, and one with a time zone is converted to UTC.</summary>

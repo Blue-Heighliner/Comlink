@@ -1,22 +1,24 @@
 namespace BlueHeighliner.Comlink;
 
 /// <summary>
-/// Extensions for writing fixed-layout data into an <see cref="IBufferWriter{T}"/> of bytes: text and numbers, padded to a fixed-width field that may be empty or not, dates as formatted text, and numbers of every primitive type in either byte order. Every write can be repeated. They write straight into the
-/// span the writer offers and never allocate. Each is read back by its counterpart in <see cref="SpanReaderExtensions"/>.
+/// Extensions for writing fixed-layout data into an <see cref="IBufferWriter{T}"/> of bytes: text and numbers, padded to a fixed-width field that may be empty or not, dates as formatted text, and numbers of every primitive type in either byte order. Booleans are one byte. Every write can be repeated: a value is encoded once, on the stack (a text field too long for it in a pooled buffer), and
+/// copied into the writer each time, so a large repeat never asks the writer for one large span. Each is read back by its counterpart in <see cref="SpanReaderExtensions"/>.
 /// </summary>
 public static class BufferWriterExtensions
 {
+    private static int StackLimit { get; } = 256;
+
     extension(IBufferWriter<byte> writer)
     {
         /// <summary>
         /// Writes <paramref name="text"/> in <paramref name="encoding"/>. With no <paramref name="length"/> it is written as it is; with one it fills a field of exactly that many bytes, the unused end filled with <paramref name="pad"/>. With <paramref name="empty"/> a
-        /// <see langword="null"/> text is allowed and fills the whole field with that character, which is how an empty field is told from a field of padding. A character the encoding cannot represent is written as its replacement, <c>?</c> for ASCII.
+        /// <see langword="null"/> text is allowed and fills the whole field with that character, which is how an empty field is told from a field of padding. A character the encoding cannot represent is written as its replacement, such as <c>?</c> in ASCII.
         /// </summary>
         /// <param name="text">The text, or <see langword="null"/> for an empty field, which needs <paramref name="empty"/> and <paramref name="length"/>.</param>
         /// <param name="length">How many bytes the field takes, at least one, or <see langword="null"/> to write only the text.</param>
         /// <param name="pad">The character that fills what the text leaves of the field.</param>
         /// <param name="empty">The character that fills the whole field when there is no text, or <see langword="null"/> when the text is required.</param>
-        /// <param name="encoding">How the text becomes bytes, or <see langword="null"/> for ASCII. <paramref name="pad"/> and <paramref name="empty"/> must each be one byte in it, so a field of <paramref name="length"/> bytes can be filled with them.</param>
+        /// <param name="encoding">How the text becomes bytes, or <see langword="null"/> for UTF-8. <paramref name="pad"/> and <paramref name="empty"/> must each be one byte in it, so a field of <paramref name="length"/> bytes can be filled with them.</param>
         /// <param name="repeat">How many times to write it, one unless stated; zero writes nothing.</param>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/> and there is no <paramref name="empty"/>.</exception>
         /// <exception cref="ArgumentException"><paramref name="text"/> is longer than <paramref name="length"/>, or is <see langword="null"/> and there is no <paramref name="length"/> to fill.</exception>
@@ -31,7 +33,7 @@ public static class BufferWriterExtensions
         /// <param name="number">The number, or <see langword="null"/> for an empty field, which needs <paramref name="empty"/> and <paramref name="length"/>.</param>
         /// <param name="length">How many bytes the field takes, at least one, or <see langword="null"/> to write only the digits.</param>
         /// <param name="empty">The character that fills the whole field when there is no number, or <see langword="null"/> when the number is required.</param>
-        /// <param name="encoding">How the text becomes bytes, or <see langword="null"/> for ASCII. <paramref name="empty"/> must be one byte in it, so a field of <paramref name="length"/> bytes can be filled with them.</param>
+        /// <param name="encoding">How the text becomes bytes, or <see langword="null"/> for UTF-8. <paramref name="empty"/> must be one byte in it, so a field of <paramref name="length"/> bytes can be filled with them.</param>
         /// <param name="repeat">How many times to write it, one unless stated; zero writes nothing.</param>
         /// <exception cref="ArgumentNullException"><paramref name="number"/> is <see langword="null"/> and there is no <paramref name="empty"/>.</exception>
         /// <exception cref="ArgumentException">The number needs more than <paramref name="length"/> bytes, or is <see langword="null"/> and there is no <paramref name="length"/> to fill.</exception>
@@ -51,7 +53,7 @@ public static class BufferWriterExtensions
         /// <param name="pad">The character that fills what the text leaves of the field.</param>
         /// <param name="empty">The character that fills the whole field when there is no date, or <see langword="null"/> when the date is required.</param>
         /// <param name="includeTimezone">Whether a <c>Z</c> follows the formatted text.</param>
-        /// <param name="encoding">How the text becomes bytes, or <see langword="null"/> for ASCII. <paramref name="pad"/> and <paramref name="empty"/> must each be one byte in it, so a field of <paramref name="length"/> bytes can be filled with them.</param>
+        /// <param name="encoding">How the text becomes bytes, or <see langword="null"/> for UTF-8. <paramref name="pad"/> and <paramref name="empty"/> must each be one byte in it, so a field of <paramref name="length"/> bytes can be filled with them.</param>
         /// <param name="repeat">How many times to write it, one unless stated; zero writes nothing.</param>
         /// <exception cref="ArgumentNullException"><paramref name="date"/> is <see langword="null"/> and there is no <paramref name="empty"/>.</exception>
         /// <exception cref="ArgumentException"><paramref name="format"/> is empty, <paramref name="date"/> is not in UTC, the text is longer than <paramref name="length"/>, or the date is <see langword="null"/> and there is no <paramref name="length"/> to fill.</exception>
@@ -67,6 +69,12 @@ public static class BufferWriterExtensions
 
             WriteField(writer, date is { } value ? value.ToString(format, CultureInfo.InvariantCulture) + (includeTimezone ? "Z" : string.Empty) : null, length, pad, empty, encoding, repeat, nameof(date));
         }
+
+        /// <summary>Writes <paramref name="value"/> as one byte, 1 for <see langword="true"/> and 0 for <see langword="false"/>.</summary>
+        /// <param name="value">The boolean.</param>
+        /// <param name="repeat">How many times to write it, one unless stated; zero writes nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        public void WriteBool(bool value, int repeat = 1) => WriteInteger(writer, value ? (byte)1 : (byte)0, repeat: repeat);
 
         /// <summary>Writes <paramref name="value"/> as one byte.</summary>
         /// <param name="value">The number.</param>
@@ -161,97 +169,87 @@ public static class BufferWriterExtensions
     private static void WriteField(IBufferWriter<byte> writer, string? text, int? length, char pad, char? empty, Encoding? encoding, int repeat, string argument = "text")
     {
         ArgumentOutOfRangeException.ThrowIfNegative(repeat);
-        encoding ??= Encoding.ASCII;
+        encoding ??= Encoding.UTF8;
         if (length is <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(length), length, "The field must take at least one byte.");
         }
 
-        if (length is not null)
-        {
-            RequireSingleByte(pad, encoding, nameof(pad));
-        }
-
-        if (empty is { } emptyCharacter)
-        {
-            RequireSingleByte(emptyCharacter, encoding, nameof(empty));
-        }
-
+        byte padByte = length is null ? default : SingleByte(pad, encoding, nameof(pad));
+        byte? emptyByte = empty is { } emptyCharacter ? SingleByte(emptyCharacter, encoding, nameof(empty)) : null;
         if (text is null)
         {
-            if (empty is not { } fill)
+            if (emptyByte is null)
             {
                 throw new ArgumentNullException(argument, "A value is required unless an empty character says how to write none.");
             }
 
-            if (length is not { } emptyLength)
+            if (length is null)
             {
                 throw new ArgumentException("Writing none needs a length to fill with the empty character.", argument);
             }
-
-            int emptyTotal = checked(emptyLength * repeat);
-            writer.GetSpan(emptyTotal)[..emptyTotal].Fill(SingleByte(fill, encoding));
-            writer.Advance(emptyTotal);
-            return;
         }
 
-        int textLength = encoding.GetByteCount(text);
+        int textLength = text is null ? 0 : encoding.GetByteCount(text);
         int fieldLength = length ?? textLength;
         if (textLength > fieldLength)
         {
             throw new ArgumentException($"The text is longer than the field of {fieldLength} bytes it is written in.", argument);
         }
 
-        int total = checked(fieldLength * repeat);
-        Span<byte> span = writer.GetSpan(total);
+        byte[]? rented = null;
+        Span<byte> buffer = fieldLength <= StackLimit ? stackalloc byte[StackLimit] : (rented = ArrayPool<byte>.Shared.Rent(fieldLength));
+        try
+        {
+            Span<byte> field = buffer[..fieldLength];
+            if (text is null)
+            {
+                field.Fill(emptyByte.GetValueOrDefault());
+            }
+            else
+            {
+                int written = encoding.GetBytes(text, field);
+                field[written..].Fill(padByte);
+            }
+
+            WriteRepeated(writer, field, repeat);
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<byte>.Shared.Return(rented, clearArray: true);
+            }
+        }
+    }
+
+    private static void WriteRepeated(IBufferWriter<byte> writer, ReadOnlySpan<byte> value, int repeat)
+    {
         for (int index = 0; index < repeat; index++)
         {
-            Span<byte> field = span.Slice(index * fieldLength, fieldLength);
-            int written = encoding.GetBytes(text, field);
-            field[written..].Fill(SingleByte(pad, encoding));
+            writer.Write(value);
         }
-
-        writer.Advance(total);
     }
 
-    internal static byte SingleByte(char character, Encoding encoding)
+    internal static byte SingleByte(char character, Encoding encoding, string name)
     {
         Span<byte> bytes = stackalloc byte[8];
-        return encoding.TryGetBytes([character], bytes, out int count) && count is 1 && encoding.GetString(bytes[..1])[0] == character ? bytes[0] : throw new ArgumentOutOfRangeException(nameof(character), character, "The character must be one byte in the encoding.");
-    }
-
-    internal static void RequireSingleByte(char character, Encoding encoding, string name)
-    {
-        Span<byte> bytes = stackalloc byte[8];
-        if (!encoding.TryGetBytes([character], bytes, out int count) || count is not 1 || encoding.GetString(bytes[..1])[0] != character)
-        {
-            throw new ArgumentOutOfRangeException(name, character, "The character must be one byte in the encoding.");
-        }
+        Span<char> decoded = stackalloc char[8];
+        return encoding.TryGetBytes([character], bytes, out int count) && count is 1 && encoding.TryGetChars(bytes[..1], decoded, out int characters) && characters is 1 && decoded[0] == character
+            ? bytes[0]
+            : throw new ArgumentOutOfRangeException(name, character, "The character must be one byte in the encoding.");
     }
 
     private static void WriteInteger<T>(IBufferWriter<byte> writer, T value, ByteEndianness endianness = ByteEndianness.Big, int repeat = 1) where T : System.Numerics.IBinaryInteger<T>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(repeat);
-        if (!Enum.IsDefined(endianness))
+        if (endianness is not (ByteEndianness.Big or ByteEndianness.Little))
         {
             throw new ArgumentOutOfRangeException(nameof(endianness), endianness, "The byte order is not known.");
         }
 
-        int size = value.GetByteCount();
-        Span<byte> span = writer.GetSpan(checked(size * repeat));
-        for (int index = 0; index < repeat; index++)
-        {
-            Span<byte> slot = span.Slice(index * size, size);
-            if (endianness is ByteEndianness.Big)
-            {
-                value.WriteBigEndian(slot);
-            }
-            else
-            {
-                value.WriteLittleEndian(slot);
-            }
-        }
-
-        writer.Advance(size * repeat);
+        Span<byte> buffer = stackalloc byte[16];
+        int size = endianness is ByteEndianness.Big ? value.WriteBigEndian(buffer) : value.WriteLittleEndian(buffer);
+        WriteRepeated(writer, buffer[..size], repeat);
     }
 }

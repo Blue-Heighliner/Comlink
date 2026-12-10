@@ -29,9 +29,9 @@ public static class SpanReaderExtensions
         /// <summary>Reads a field of <paramref name="length"/> bytes written by <c>WriteText</c>: the text without its trailing <paramref name="pad"/>.</summary>
         /// <param name="length">How many bytes the field takes, at least one.</param>
         /// <param name="pad">The character that fills what the text leaves of the field.</param>
-        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for ASCII.</param>
+        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for UTF-8.</param>
         /// <returns>The text.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive, or <paramref name="pad"/> is not one byte in the encoding.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive.</exception>
         /// <exception cref="InvalidDataException">The span has fewer than <paramref name="length"/> bytes left.</exception>
         public string ReadText(int length, char pad = ' ', Encoding? encoding = null) => ReadField(ref span, length, pad, null, encoding) ?? string.Empty;
 
@@ -42,15 +42,15 @@ public static class SpanReaderExtensions
         /// <param name="length">How many bytes the field takes, at least one.</param>
         /// <param name="pad">The character that fills what the text leaves of the field.</param>
         /// <param name="empty">The character an empty field is filled with.</param>
-        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for ASCII.</param>
+        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for UTF-8.</param>
         /// <returns>The text, or <see langword="null"/> for an empty field.</returns>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive, or <paramref name="pad"/> or <paramref name="empty"/> is not one byte in the encoding.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive, or <paramref name="empty"/> is not one byte in the encoding.</exception>
         /// <exception cref="InvalidDataException">The span has fewer than <paramref name="length"/> bytes left.</exception>
         public string? ReadText(int length, char pad, char empty, Encoding? encoding = null) => ReadField(ref span, length, pad, empty, encoding);
 
         /// <summary>Reads a field of <paramref name="length"/> bytes written by <c>WriteNumberText</c>.</summary>
         /// <param name="length">How many bytes the field takes, at least one.</param>
-        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for ASCII.</param>
+        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for UTF-8.</param>
         /// <returns>The number.</returns>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive.</exception>
         /// <exception cref="InvalidDataException">The span has fewer than <paramref name="length"/> bytes left, or the field is not a number.</exception>
@@ -59,43 +59,54 @@ public static class SpanReaderExtensions
         /// <summary>Reads a field of <paramref name="length"/> bytes written by <c>WriteNumberText</c> with an <paramref name="empty"/> character: the number, or <see langword="null"/> for an empty field.</summary>
         /// <param name="length">How many bytes the field takes, at least one.</param>
         /// <param name="empty">The character an empty field is filled with.</param>
-        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for ASCII.</param>
+        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for UTF-8.</param>
         /// <returns>The number, or <see langword="null"/> for an empty field.</returns>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive, or <paramref name="empty"/> is not one byte in the encoding.</exception>
         /// <exception cref="InvalidDataException">The span has fewer than <paramref name="length"/> bytes left, or the field is not a number.</exception>
         public int? ReadNumberText(int length, char empty, Encoding? encoding = null) => ReadField(ref span, length, ' ', empty, encoding) is { } text ? ParseNumber(text) : null;
 
         /// <summary>
-        /// Reads a field of <paramref name="length"/> bytes written by <c>WriteDateText</c>: the date its text, without the trailing <paramref name="pad"/>, parses to with <paramref name="format"/>, in UTC. What the format leaves out, such as a year, comes
-        /// from the defaults of <see cref="DateTime.ParseExact(string, string, IFormatProvider)"/>.
+        /// Reads a date written by <c>WriteDateText</c>: the date its text parses to with <paramref name="format"/>, in UTC. With a <paramref name="length"/> the field takes that many bytes and its trailing <paramref name="pad"/> is dropped; without one,
+        /// as for a date written without one, the format says how many bytes there are, which needs a format whose text is always the same length, such as <c>MMddHHmm</c> and not <c>M/d</c>. What the format leaves out, such as a year, comes from the
+        /// defaults of <see cref="DateTime.ParseExact(string, string, IFormatProvider)"/>.
         /// </summary>
         /// <param name="format">The custom date and time format the date was written with, such as <c>MMddHHmm</c>.</param>
-        /// <param name="length">How many bytes the field takes, at least one, the <c>Z</c> included.</param>
-        /// <param name="pad">The character that fills what the text leaves of the field.</param>
+        /// <param name="length">How many bytes the field takes, at least one, the <c>Z</c> included, or <see langword="null"/> for the length the format gives.</param>
+        /// <param name="pad">The character that fills what the text leaves of the field; not used without a <paramref name="length"/>.</param>
         /// <param name="includeTimezone">Whether the text ends with the <c>Z</c> that says the date is UTC.</param>
-        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for ASCII.</param>
+        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for UTF-8.</param>
         /// <returns>The date.</returns>
-        /// <exception cref="ArgumentException"><paramref name="format"/> is empty.</exception>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive, or <paramref name="pad"/> is not one byte in the encoding.</exception>
-        /// <exception cref="InvalidDataException">The span has fewer than <paramref name="length"/> bytes left, or the field does not fit the format, or has no <c>Z</c> when <paramref name="includeTimezone"/> says it should.</exception>
-        public DateTime ReadDateText(string format, int length, char pad = ' ', bool includeTimezone = false, Encoding? encoding = null)
-            => ParseDate(ReadField(ref span, length, pad, null, encoding) ?? string.Empty, format, includeTimezone);
+        /// <exception cref="ArgumentException"><paramref name="format"/> is empty, or there is no <paramref name="length"/> and the format's text varies in length.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left, or the field does not fit the format, or has no <c>Z</c> when <paramref name="includeTimezone"/> says it should.</exception>
+        public DateTime ReadDateText(string format, int? length = null, char pad = ' ', bool includeTimezone = false, Encoding? encoding = null)
+            => ParseDate(ReadDateField(ref span, format, length, pad, null, includeTimezone, encoding) ?? string.Empty, format, includeTimezone);
 
         /// <summary>
-        /// Reads a field of <paramref name="length"/> bytes written by <c>WriteDateText</c> with an <paramref name="empty"/> character: the date, or <see langword="null"/> when the field begins with <paramref name="empty"/>.
+        /// Reads a date written by <c>WriteDateText</c> with an <paramref name="empty"/> character: the date, or <see langword="null"/> when the field begins with <paramref name="empty"/>. An empty field is always written with a length, so leave
+        /// <paramref name="length"/> out only when that length is the one the format gives.
         /// </summary>
         /// <param name="format">The custom date and time format the date was written with, such as <c>MMddHHmm</c>.</param>
-        /// <param name="length">How many bytes the field takes, at least one, the <c>Z</c> included.</param>
-        /// <param name="pad">The character that fills what the text leaves of the field.</param>
         /// <param name="empty">The character an empty field is filled with.</param>
+        /// <param name="length">How many bytes the field takes, at least one, the <c>Z</c> included, or <see langword="null"/> for the length the format gives.</param>
+        /// <param name="pad">The character that fills what the text leaves of the field; not used without a <paramref name="length"/>.</param>
         /// <param name="includeTimezone">Whether the text ends with the <c>Z</c> that says the date is UTC.</param>
-        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for ASCII.</param>
+        /// <param name="encoding">How the bytes become text, the one the field was written with, or <see langword="null"/> for UTF-8.</param>
         /// <returns>The date, or <see langword="null"/> for an empty field.</returns>
-        /// <exception cref="ArgumentException"><paramref name="format"/> is empty.</exception>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive, or <paramref name="pad"/> or <paramref name="empty"/> is not one byte in the encoding.</exception>
-        /// <exception cref="InvalidDataException">The span has fewer than <paramref name="length"/> bytes left, or the field does not fit the format, or has no <c>Z</c> when <paramref name="includeTimezone"/> says it should.</exception>
-        public DateTime? ReadDateText(string format, int length, char pad, char empty, bool includeTimezone = false, Encoding? encoding = null)
-            => ReadField(ref span, length, pad, empty, encoding) is { } text ? ParseDate(text, format, includeTimezone) : null;
+        /// <exception cref="ArgumentException"><paramref name="format"/> is empty, or there is no <paramref name="length"/> and the format's text varies in length.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive, or <paramref name="empty"/> is not one byte in the encoding.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left, or the field does not fit the format, or has no <c>Z</c> when <paramref name="includeTimezone"/> says it should.</exception>
+        public DateTime? ReadDateText(string format, char empty, int? length = null, char pad = ' ', bool includeTimezone = false, Encoding? encoding = null)
+            => ReadDateField(ref span, format, length, pad, empty, includeTimezone, encoding) is { } text ? ParseDate(text, format, includeTimezone) : null;
+
+        /// <summary>Reads one byte written by <c>WriteBool</c>.</summary>
+        /// <returns><see langword="true"/> for 1, <see langword="false"/> for 0.</returns>
+        /// <exception cref="InvalidDataException">The span is empty, or the byte is neither 0 nor 1.</exception>
+        public bool ReadBool()
+        {
+            byte value = span.ReadByte();
+            return value is 0 or 1 ? value is 1 : throw new InvalidDataException($"{value} is not a boolean.");
+        }
 
         /// <summary>Reads one byte.</summary>
         /// <returns>The number.</returns>
@@ -185,17 +196,36 @@ public static class SpanReaderExtensions
         public double ReadDouble(ByteEndianness endianness = ByteEndianness.Big) => BitConverter.UInt64BitsToDouble(ReadInteger<ulong>(ref span, isUnsigned: true, endianness));
     }
 
-    private static string? ReadField(ref ReadOnlySpan<byte> span, int length, char pad, char? empty, Encoding? encoding)
+    private static string? ReadField(ref ReadOnlySpan<byte> span, int length, char? pad, char? empty, Encoding? encoding)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
-        encoding ??= Encoding.ASCII;
-        if (empty is { } emptyCharacter)
+        encoding ??= Encoding.UTF8;
+        byte? marker = empty is { } emptyCharacter ? BufferWriterExtensions.SingleByte(emptyCharacter, encoding, nameof(empty)) : null;
+        ReadOnlySpan<byte> field = span.ReadBytes(length);
+        if (field[0] == marker)
         {
-            BufferWriterExtensions.RequireSingleByte(emptyCharacter, encoding, nameof(empty));
+            return null;
         }
 
-        ReadOnlySpan<byte> field = span.ReadBytes(length);
-        return empty is { } marker && field[0] == BufferWriterExtensions.SingleByte(marker, encoding) ? null : encoding.GetString(field).TrimEnd(pad);
+        string text = encoding.GetString(field);
+        return pad is { } padding ? text.TrimEnd(padding) : text;
+    }
+
+    private static string? ReadDateField(ref ReadOnlySpan<byte> span, string format, int? length, char pad, char? empty, bool includeTimezone, Encoding? encoding)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(format);
+        return length is { } stated
+            ? ReadField(ref span, stated, pad, empty, encoding)
+            : ReadField(ref span, DateLength(format, includeTimezone, encoding ?? Encoding.UTF8), null, empty, encoding);
+    }
+
+    private static int DateLength(string format, bool includeTimezone, Encoding encoding)
+    {
+        // The first date has the shortest form of every variable-width specifier and the second the longest, so equal lengths mean every date has that length.
+        string suffix = includeTimezone ? "Z" : string.Empty;
+        int shortest = encoding.GetByteCount(new DateTime(2001, 5, 1, 1, 1, 1, DateTimeKind.Utc).ToString(format, CultureInfo.InvariantCulture) + suffix);
+        int longest = encoding.GetByteCount(new DateTime(1999, 12, 29, 23, 59, 59, DateTimeKind.Utc).AddTicks(TimeSpan.TicksPerSecond - 1).ToString(format, CultureInfo.InvariantCulture) + suffix);
+        return shortest == longest ? shortest : throw new ArgumentException($"The text of the format {format} varies in length, so the length must be stated.", nameof(format));
     }
 
     private static int ParseNumber(string? text)
@@ -203,7 +233,6 @@ public static class SpanReaderExtensions
 
     private static DateTime ParseDate(string text, string format, bool includeTimezone)
     {
-        ArgumentException.ThrowIfNullOrEmpty(format);
         if (includeTimezone)
         {
             text = text.EndsWith('Z') ? text[..^1] : throw new InvalidDataException($"\"{text}\" does not end with the Z of a UTC date.");

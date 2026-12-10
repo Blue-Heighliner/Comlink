@@ -51,7 +51,8 @@ public sealed class BufferWriterExtensionsTests
         Assert.Equal("AB   "u8.ToArray(), Written(w => w.WriteText("AB", 5)));
         Assert.Equal("AB..."u8.ToArray(), Written(w => w.WriteText("AB", 5, '.')));
         Assert.Equal("ABCDE"u8.ToArray(), Written(w => w.WriteText("ABCDE", 5)));
-        Assert.Equal("A?"u8.ToArray(), Written(w => w.WriteText("Aé", 2)));
+        Assert.Equal("A?"u8.ToArray(), Written(w => w.WriteText("Aé", 2, encoding: Encoding.ASCII)));
+        Assert.Equal([0x41, 0xC3, 0xA9], Written(w => w.WriteText("Aé", 3)));
     }
 
     /// <summary>No text fills the whole field with the empty byte, and text that does not fit, a missing text or a bad length is refused.</summary>
@@ -69,7 +70,7 @@ public sealed class BufferWriterExtensionsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new ArrayBufferWriter<byte>().WriteText("A", 0));
     }
 
-    /// <summary>The text is written in the encoding asked, ASCII without one, and a pad or empty character that is not one byte in it is refused.</summary>
+    /// <summary>The text is written in the encoding asked, UTF-8 without one, and a pad or empty character that is not one byte in it is refused.</summary>
     [Fact]
     public void WriteText_UsesTheEncoding()
     {
@@ -79,6 +80,28 @@ public sealed class BufferWriterExtensionsTests
         Assert.Equal("012"u8.ToArray(), Written(w => w.WriteNumberText(12, 3, encoding: Encoding.UTF8)));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ArrayBufferWriter<byte>().WriteText("A", 3, 'é', encoding: Encoding.UTF8));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ArrayBufferWriter<byte>().WriteText("A", 3, encoding: Encoding.Unicode));
+    }
+
+    /// <summary>A boolean is one byte, 1 or 0, repeated as asked.</summary>
+    [Fact]
+    public void WriteBool_WritesOneByte()
+    {
+        Assert.Equal([1], Written(w => w.WriteBool(true)));
+        Assert.Equal([0, 0], Written(w => w.WriteBool(false, 2)));
+        Assert.Empty(Written(w => w.WriteBool(true, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ArrayBufferWriter<byte>().WriteBool(true, -1));
+    }
+
+    /// <summary>A field too long for the stack, and repeats that cross the writer's buffers, are written whole.</summary>
+    [Fact]
+    public void LongFields_AndManyRepeats_AreWrittenWhole()
+    {
+        byte[] field = Written(w => w.WriteText("AB", 1000, '.', repeat: 3));
+        byte[] numbers = Written(w => w.WriteInt32(0x01020304, 1000));
+
+        Assert.Equal(Enumerable.Repeat("AB" + new string('.', 998), 3).SelectMany(Encoding.UTF8.GetBytes), field);
+        Assert.Equal(Enumerable.Repeat(new byte[] { 1, 2, 3, 4 }, 1000).SelectMany(bytes => bytes), numbers);
+        Assert.Equal(Enumerable.Repeat((byte)'-', 500), Written(w => w.WriteText(null, 500, empty: '-')));
     }
 
     /// <summary>A failed write leaves the writer untouched.</summary>
