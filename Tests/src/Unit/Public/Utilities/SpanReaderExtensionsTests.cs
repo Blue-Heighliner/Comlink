@@ -7,6 +7,8 @@ public sealed class SpanReaderExtensionsTests
 
     private static DateTime Utc(int month, int day, int hour, int minute) => new(DateTime.UtcNow.Year, month, day, hour, minute, 0, DateTimeKind.Utc);
 
+    private delegate void Skipping(ref ReadOnlySpan<byte> span);
+
     private static T Reading<T>(byte[] data, Read<T> read)
     {
         ReadOnlySpan<byte> span = data;
@@ -14,6 +16,103 @@ public sealed class SpanReaderExtensionsTests
     }
 
     private static byte[] Ascii(string text) => Encoding.ASCII.GetBytes(text);
+
+    /// <summary>Advance moves past the bytes asked for, and not at all when there are too few.</summary>
+    [Fact]
+    public void Advance_SkipsBytes()
+    {
+        ReadOnlySpan<byte> span = [1, 2, 3, 4];
+
+        span.Advance(0);
+        span.Advance(3);
+
+        Assert.Equal(4, span.ReadByte());
+        Assert.Equal(1, Reading([1], (ref ReadOnlySpan<byte> s) =>
+        {
+            Assert.IsType<InvalidDataException>(Record(ref s, 2));
+            Assert.IsType<ArgumentOutOfRangeException>(Record(ref s, -1));
+            return s.Length;
+        }));
+
+        static Exception? Record(ref ReadOnlySpan<byte> span, int count)
+        {
+            try
+            {
+                span.Advance(count);
+                return null;
+            }
+            catch (Exception exception)
+            {
+                return exception;
+            }
+        }
+    }
+
+    /// <summary>Every skip moves past as many bytes as its read takes, times the repeat.</summary>
+    [Fact]
+    public void Skips_MovePastWhatTheReadsTake()
+    {
+        ReadOnlySpan<byte> span = new byte[400];
+
+        Assert.Equal(1, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipBool()));
+        Assert.Equal(2, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipByte(2)));
+        Assert.Equal(1, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipSByte()));
+        Assert.Equal(4, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipInt16(2)));
+        Assert.Equal(2, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipUInt16()));
+        Assert.Equal(4, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipInt32()));
+        Assert.Equal(4, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipUInt32()));
+        Assert.Equal(8, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipInt64()));
+        Assert.Equal(8, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipUInt64()));
+        Assert.Equal(16, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipInt128()));
+        Assert.Equal(16, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipUInt128()));
+        Assert.Equal(2, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipHalf()));
+        Assert.Equal(4, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipSingle()));
+        Assert.Equal(24, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipDouble(3)));
+        Assert.Equal(10, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipText(5, 2)));
+        Assert.Equal(3, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipNumberText(3)));
+        Assert.Equal(16, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipDateText("MMddHHmm", repeat: 2)));
+        Assert.Equal(9, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipDateText("MMddHHmm", includeTimezone: true)));
+        Assert.Equal(12, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipDateText("M/d", 12)));
+        Assert.Equal(0, Taken(ref span, (ref ReadOnlySpan<byte> s) => s.SkipInt32(0)));
+
+        static int Taken(ref ReadOnlySpan<byte> span, Skipping skip)
+        {
+            int before = span.Length;
+            skip(ref span);
+            return before - span.Length;
+        }
+    }
+
+    /// <summary>A skip past the end, even by an enormous repeat, or with a bad argument is refused and moves nothing.</summary>
+    [Fact]
+    public void Skips_Errors_LeaveTheSpan()
+    {
+        Refused<InvalidDataException>((ref ReadOnlySpan<byte> s) => s.SkipInt32(3));
+        Refused<InvalidDataException>((ref ReadOnlySpan<byte> s) => s.SkipUInt128(int.MaxValue));
+        Refused<ArgumentOutOfRangeException>((ref ReadOnlySpan<byte> s) => s.SkipByte(-1));
+        Refused<ArgumentOutOfRangeException>((ref ReadOnlySpan<byte> s) => s.SkipText(0));
+        Refused<ArgumentOutOfRangeException>((ref ReadOnlySpan<byte> s) => s.SkipDateText("MMddHHmm", 0));
+        Refused<ArgumentException>((ref ReadOnlySpan<byte> s) => s.SkipDateText("M/d"));
+        Refused<ArgumentException>((ref ReadOnlySpan<byte> s) => s.SkipDateText(""));
+
+        static void Refused<T>(Skipping skip)
+            where T : Exception
+        {
+            ReadOnlySpan<byte> span = new byte[8];
+            Exception? caught = null;
+            try
+            {
+                skip(ref span);
+            }
+            catch (Exception exception)
+            {
+                caught = exception;
+            }
+
+            Assert.IsType<T>(caught, exactMatch: false);
+            Assert.Equal(8, span.Length);
+        }
+    }
 
     /// <summary>Each read takes from the front of the span and moves it past what it took, so reads follow one another.</summary>
     [Fact]

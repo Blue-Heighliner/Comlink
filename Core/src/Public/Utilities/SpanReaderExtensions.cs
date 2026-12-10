@@ -2,7 +2,7 @@ namespace BlueHeighliner.Comlink;
 
 /// <summary>
 /// Extensions for reading fixed-layout data from a <see cref="ReadOnlySpan{T}"/> of bytes, the counterparts of <see cref="BufferWriterExtensions"/>. The span is the reading position: each call reads from the start of it and moves it past
-/// what was read, as <c>BinaryReader</c> does with a stream, so the same span variable is passed on from one read to the next. Reading never allocates but for the text and numbers it returns.
+/// what was read or skipped, as <c>BinaryReader</c> does with a stream, so the same span variable is passed on from one read to the next. Reading never allocates but for the text and numbers it returns.
 /// </summary>
 public static class SpanReaderExtensions
 {
@@ -24,6 +24,138 @@ public static class SpanReaderExtensions
             ReadOnlySpan<byte> taken = span[..count];
             span = span[count..];
             return taken;
+        }
+
+        /// <summary>Moves the span past the next <paramref name="count"/> bytes without reading them.</summary>
+        /// <param name="count">How many bytes to skip; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has fewer than <paramref name="count"/> bytes left; it is not moved.</exception>
+        public void Advance(int count) => span.ReadBytes(count);
+
+        /// <summary>Skips booleans, 1 byte each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipBool(int repeat = 1) => Skip(ref span, 1, repeat);
+
+        /// <summary>Skips bytes, 1 byte each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipByte(int repeat = 1) => Skip(ref span, 1, repeat);
+
+        /// <summary>Skips signed bytes, 1 byte each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipSByte(int repeat = 1) => Skip(ref span, 1, repeat);
+
+        /// <summary>Skips 16-bit integers, 2 bytes each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipInt16(int repeat = 1) => Skip(ref span, 2, repeat);
+
+        /// <summary>Skips unsigned 16-bit integers, 2 bytes each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipUInt16(int repeat = 1) => Skip(ref span, 2, repeat);
+
+        /// <summary>Skips 32-bit integers, 4 bytes each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipInt32(int repeat = 1) => Skip(ref span, 4, repeat);
+
+        /// <summary>Skips unsigned 32-bit integers, 4 bytes each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipUInt32(int repeat = 1) => Skip(ref span, 4, repeat);
+
+        /// <summary>Skips 64-bit integers, 8 bytes each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipInt64(int repeat = 1) => Skip(ref span, 8, repeat);
+
+        /// <summary>Skips unsigned 64-bit integers, 8 bytes each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipUInt64(int repeat = 1) => Skip(ref span, 8, repeat);
+
+        /// <summary>Skips 128-bit integers, 16 bytes each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipInt128(int repeat = 1) => Skip(ref span, 16, repeat);
+
+        /// <summary>Skips unsigned 128-bit integers, 16 bytes each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipUInt128(int repeat = 1) => Skip(ref span, 16, repeat);
+
+        /// <summary>Skips half-precision numbers, 2 bytes each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipHalf(int repeat = 1) => Skip(ref span, 2, repeat);
+
+        /// <summary>Skips single-precision numbers, 4 bytes each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipSingle(int repeat = 1) => Skip(ref span, 4, repeat);
+
+        /// <summary>Skips double-precision numbers, 8 bytes each, without reading them.</summary>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipDouble(int repeat = 1) => Skip(ref span, 8, repeat);
+
+        /// <summary>Skips text fields of <paramref name="length"/> bytes, without decoding or checking them.</summary>
+        /// <param name="length">How many bytes each field takes, at least one.</param>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive, or <paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipText(int length, int repeat = 1)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
+            Skip(ref span, length, repeat);
+        }
+
+        /// <summary>Skips number fields of <paramref name="length"/> bytes, without decoding or checking them.</summary>
+        /// <param name="length">How many bytes each field takes, at least one.</param>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive, or <paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipNumberText(int length, int repeat = 1)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
+            Skip(ref span, length, repeat);
+        }
+
+        /// <summary>Skips date fields written by <c>WriteDateText</c>, without decoding or checking them. Without a <paramref name="length"/> the format says how many bytes each takes, as for <c>ReadDateText</c>.</summary>
+        /// <param name="format">The custom date and time format the dates were written with.</param>
+        /// <param name="length">How many bytes each field takes, at least one, the <c>Z</c> included, or <see langword="null"/> for the length the format gives.</param>
+        /// <param name="includeTimezone">Whether the text ends with <c>Z</c>; only used without a <paramref name="length"/>.</param>
+        /// <param name="encoding">How the text was written, or <see langword="null"/> for UTF-8; only used without a <paramref name="length"/>.</param>
+        /// <param name="repeat">How many to skip, one unless stated; zero skips nothing.</param>
+        /// <exception cref="ArgumentException"><paramref name="format"/> is empty, or there is no <paramref name="length"/> and the format's text varies in length.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not positive, or <paramref name="repeat"/> is negative.</exception>
+        /// <exception cref="InvalidDataException">The span has too few bytes left; it is not moved.</exception>
+        public void SkipDateText(string format, int? length = null, bool includeTimezone = false, Encoding? encoding = null, int repeat = 1)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(format);
+            if (length is { } stated)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stated, nameof(length));
+            }
+
+            Skip(ref span, length ?? DateLength(format, includeTimezone, encoding ?? Encoding.UTF8), repeat);
         }
 
         /// <summary>Reads a field of <paramref name="length"/> bytes written by <c>WriteText</c>: the text without its trailing <paramref name="pad"/>.</summary>
@@ -194,6 +326,18 @@ public static class SpanReaderExtensions
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="endianness"/> is not a member of <see cref="ByteEndianness"/>.</exception>
         /// <exception cref="InvalidDataException">The span has fewer than 8 bytes left.</exception>
         public double ReadDouble(ByteEndianness endianness = ByteEndianness.Big) => BitConverter.UInt64BitsToDouble(ReadInteger<ulong>(ref span, isUnsigned: true, endianness));
+    }
+
+    private static void Skip(ref ReadOnlySpan<byte> span, int size, int repeat)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(repeat);
+        long count = (long)size * repeat;
+        if (span.Length < count)
+        {
+            throw new InvalidDataException($"{count} bytes are needed but only {span.Length} are left.");
+        }
+
+        span = span[(int)count..];
     }
 
     private static string? ReadField(ref ReadOnlySpan<byte> span, int length, char? pad, char? empty, Encoding? encoding)
