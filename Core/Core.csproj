@@ -48,6 +48,7 @@
     <PackageReference Include="Tmds.DBus.Protocol" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Svg.Controls.Skia.Avalonia" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="LiteDB" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />

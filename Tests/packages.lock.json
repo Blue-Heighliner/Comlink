@@ -128,6 +128,11 @@
           "System.Diagnostics.EventLog": "6.0.0"
         }
       },
+      "ExCSS": {
+        "type": "Transitive",
+        "resolved": "4.3.1",
+        "contentHash": "A8UtcghHQlWxPJhJF5bsfEYO7068JHGTuJ7tzyyMjd5fE/N/xY1cVOUhzuLLFwMOCJVnM4mqSQc93W9fGfZ1kA=="
+      },
       "HarfBuzzSharp": {
         "type": "Transitive",
         "resolved": "7.3.0.3",
@@ -436,6 +441,11 @@
         "resolved": "3.2.30",
         "contentHash": "v2ZxxYrz+X212ukSx+uqkLuPu414bvmSAnTyf+PBUKR9ENJxO4P/csorA/27456MCp1JNoMssDj/f91RDiwBfQ=="
       },
+      "ShimSkiaSharp": {
+        "type": "Transitive",
+        "resolved": "3.0.6",
+        "contentHash": "Eu7c1jH6ta8WGIDhWV0L42t/Ph7Saq1DF9DVd5O8T/4/0CosyqyOU3rZaAJwsMU8B0HDXp557JysIYsL4QTT5g=="
+      },
       "SkiaSharp": {
         "type": "Transitive",
         "resolved": "2.88.9",
@@ -467,6 +477,33 @@
         "type": "Transitive",
         "resolved": "2.88.9",
         "contentHash": "wb2kYgU7iy84nQLYZwMeJXixvK++GoIuECjU4ECaUKNuflyRlJKyiRhN1MAHswvlvzuvkrjRWlK0Za6+kYQK7w=="
+      },
+      "Svg.Custom": {
+        "type": "Transitive",
+        "resolved": "3.0.6",
+        "contentHash": "aBukIEqAZlubS5FvQJp3x3YtgsSyD8l03T3zwP0iLUq7Ywg+NOYyXZE75+MOm+sf/PuJiV2CPHiV+VsYhtK2wg==",
+        "dependencies": {
+          "ExCSS": "4.3.1"
+        }
+      },
+      "Svg.Model": {
+        "type": "Transitive",
+        "resolved": "3.0.6",
+        "contentHash": "CnEdCGzQQgk/p7RKvLDk2d9ySEkjfCztteTMppKA5LzX3Xa5aTbYU1zAlhkql5tZPZ8Vfa0Q5ilcnld/5AIGSw==",
+        "dependencies": {
+          "ShimSkiaSharp": "3.0.6",
+          "Svg.Custom": "3.0.6"
+        }
+      },
+      "Svg.Skia": {
+        "type": "Transitive",
+        "resolved": "3.0.6",
+        "contentHash": "hsqLWPkEP3nWeGOLgaihT7uw6PvYzn5tE3NXyZq82TiawgsrOuBbY+9pAR35s4UcsHKQx+x4Y63hBU0GZ/9vOg==",
+        "dependencies": {
+          "SkiaSharp": "2.88.9",
+          "Svg.Custom": "3.0.6",
+          "Svg.Model": "3.0.6"
+        }
       },
       "System.Diagnostics.EventLog": {
         "type": "Transitive",
@@ -531,15 +568,9 @@
           "LiteDB": "[5.0.21, )",
           "Microsoft.Extensions.Hosting": "[10.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.0, )",
+          "Svg.Controls.Skia.Avalonia": "[11.3.0.4, )",
           "Tmds.DBus.Protocol": "[0.21.3, )",
           "protobuf-net": "[3.2.30, )"
-        }
-      },
-      "BlueHeighliner.Comlink.Testing": {
-        "type": "Project",
-        "dependencies": {
-          "BlueHeighliner.Comlink": "[1.0.0, )",
-          "Moq": "[4.20.72, )"
         }
       },
       "Avalonia": {
@@ -661,6 +692,16 @@
         "contentHash": "C/UTlmxEJHAHpqm8xQK1UyJKaIynVCSNG4mVrbLgnZ7ccH28nN49O8iMJvKEodTgVbnimvy+3mIiAdW6mATwnw==",
         "dependencies": {
           "protobuf-net.Core": "3.2.30"
+        }
+      },
+      "Svg.Controls.Skia.Avalonia": {
+        "type": "CentralTransitive",
+        "requested": "[11.3.0.4, )",
+        "resolved": "11.3.0.4",
+        "contentHash": "G6cogOLDQ8oFUJSyAGxTK05b0kthVGQKXQDeiAdSDFv8KPg6Y7xFmt7JWje3z7WcLKhcBVcTfP+aQL6hBWTesA==",
+        "dependencies": {
+          "Avalonia.Skia": "11.3.0",
+          "Svg.Skia": "3.0.6"
         }
       }
     }
